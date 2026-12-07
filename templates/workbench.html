@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PyGuard | Code Security and Vulnerability Detection System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='workbench.css') }}">
+    <script defer src="{{ url_for('static', filename='workbench.js') }}"></script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="container brand">
+            <span class="brand-mark" aria-hidden="true">&gt;_</span>
+            <div>
+                <h1>PyGuard</h1>
+                <p>Code Security and Vulnerability Detection System</p>
+            </div>
+        </div>
+    </header>
+    <main class="container workspace">
+        <section class="panel" aria-labelledby="source-heading">
+            <h2 id="source-heading">Python source</h2>
+            <form method="post" action="{{ url_for('workbench') }}">
+                <div class="toolbar">
+                    <button name="action" value="vulnerable">Vulnerable sample</button>
+                    <button name="action" value="safe">Safe sample</button>
+                    <button type="button" id="open-file" hidden>Open .py file</button>
+                    <input type="file" id="source-file" accept=".py,text/x-python" hidden>
+                </div>
+                <label class="visually-hidden" for="source">Python source code</label>
+                <textarea id="source" name="source" rows="17" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste Python code here…" aria-describedby="source-help" data-max-bytes="{{ max_source_bytes }}">
+{{ source }}</textarea>
+                <div class="scan-bar">
+                    <span id="source-help">Up to 8 KiB per scan</span>
+                    <button class="primary" name="action" value="scan">Scan code</button>
+                </div>
+                <p id="file-status" role="status" hidden></p>
+            </form>
+        </section>
+
+        <section class="panel" aria-labelledby="report-heading">
+            <div class="report-header">
+                <h2 id="report-heading">Security report</h2>
+                {% if result %}
+                <form method="post" action="{{ url_for('workbench') }}">
+                    <textarea name="source" hidden>
+{{ source }}</textarea>
+                    <button name="action" value="export">Download JSON</button>
+                </form>
+                {% endif %}
+            </div>
+            {% if error %}
+                <p class="notice error" role="alert">{{ error }}</p>
+            {% elif result %}
+                <dl class="summary">
+                {% for key, label in [('TOTAL', 'Total'), ('CRITICAL', 'Critical'), ('HIGH', 'High'), ('MEDIUM', 'Medium')] %}
+                    <div><dt>{{ label }}</dt><dd>{{ result.summary[key] }}</dd></div>
+                {% endfor %}
+                </dl>
+                {% if result.syntax_error %}
+                    <p class="notice error" role="alert">{{ result.syntax_error }}</p>
+                {% elif not result.vulnerabilities %}
+                    <p class="notice success">No vulnerabilities detected by this scan.</p>
+                {% endif %}
+                {% if result.vulnerabilities %}
+                <details open>
+                    <summary>Findings ({{ result.summary.TOTAL }})</summary>
+                    {% if result.vulnerabilities|length > 100 %}
+                    <p>Showing the first 100 findings. Download the JSON report for the full list.</p>
+                    {% endif %}
+                    {% for finding in result.vulnerabilities[:100] %}
+                        <article class="finding">
+                            <div class="finding-meta"><strong class="{{ finding.severity|lower }}">{{ finding.severity }}</strong> <span>{{ finding.cwe_id }} · Line {{ finding.line }} · {{ finding.phase }}</span></div>
+                            <h3>{{ finding.vuln_type }}</h3>
+                            <pre>{{ finding.code_snippet|truncate(400, true) }}</pre>
+                            <p>{{ finding.description|truncate(400, true) }}</p>
+                            <p><strong>Taint trace</strong> {{ finding.taint_trace|truncate(400, true) }}</p>
+                            <p><strong>Fix</strong> {{ finding.recommendation }}</p>
+                        </article>
+                    {% endfor %}
+                </details>
+                {% endif %}
+                <details>
+                    <summary>Lexer tokens ({{ result.tokens|length }})</summary>
+                    {% if result.tokens|length > 500 %}<p>Showing the first 500 tokens.</p>{% endif %}
+                    <div class="table-scroll">
+                        <table aria-label="Lexer tokens">
+                            <thead><tr><th>Line</th><th>Column</th><th>Type</th><th>Lexeme</th></tr></thead>
+                            <tbody>{% for token in result.tokens[:500] %}
+                                <tr><td>{{ token.line }}</td><td>{{ token.col }}</td><td>{{ token.type }}</td><td><code>{{ token.value|truncate(200, true) }}</code></td></tr>
+                            {% else %}<tr><td colspan="4">No tokens</td></tr>{% endfor %}</tbody>
+                        </table>
+                    </div>
+                </details>
+                <details>
+                    <summary>Abstract syntax tree</summary>
+                    {% if result.ast_dump %}
+                    {% if result.ast_dump|length > 100000 %}<p>Showing the first 100,000 characters.</p>{% endif %}
+                    <pre class="ast">{{ result.ast_dump[:100000] }}</pre>
+                    {% else %}<p>The syntax error prevented AST generation.</p>{% endif %}
+                </details>
+                <details>
+                    <summary>Symbol table ({{ result.symbols|length }})</summary>
+                    {% if result.symbols|length > 500 %}<p>Showing the first 500 symbols.</p>{% endif %}
+                    <div class="table-scroll">
+                        <table aria-label="Symbol table">
+                            <thead><tr><th>Scope</th><th>Variable</th><th>Line</th><th>Tainted</th><th>Source</th></tr></thead>
+                            <tbody>{% for symbol in result.symbols[:500] %}
+                                <tr><td>{{ symbol.scope|truncate(100, true) }}</td><td>{{ symbol.name|truncate(100, true) }}</td><td>{{ symbol.line }}</td><td>{{ 'Yes' if symbol.is_tainted else 'No' }}</td><td>{{ symbol.taint_source|truncate(200, true) }}</td></tr>
+                            {% else %}<tr><td colspan="5">No symbols</td></tr>{% endfor %}</tbody>
+                        </table>
+                    </div>
+                </details>
+            {% else %}
+                <p class="notice">Scan your code or choose a sample to see the report.</p>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>
