@@ -5,6 +5,8 @@
 1. M. Lahari
 2. M. Vamshi Krishna
 3. S. Sandeep Kumar
+4. Nanditha
+5. Kushalpal Singh Sisodia
 
 ## Compiler Design Pipeline
 1. **Phase 1 – Lexical Analysis (`lexer.py`):** Tokenizes Python source code and detects hardcoded credentials (CWE-798).
